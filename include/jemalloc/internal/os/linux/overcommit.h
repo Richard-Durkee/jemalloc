@@ -74,23 +74,35 @@ madvise_MADV_DONTNEED_zeroes_pages(void) {
 }
 #endif
 
+/*
+ * Reads the overcommit policy from `path` (normally
+ * /proc/sys/vm/overcommit_memory; a parameter so that tests can point it
+ * elsewhere).
+ */
 JEMALLOC_ALWAYS_INLINE bool
-os_overcommits_proc(void) {
+os_overcommits_proc_file(const char *path) {
 	int  fd;
 	char buf[1];
 
 #  if defined(O_CLOEXEC)
-	fd = malloc_open(
-	    "/proc/sys/vm/overcommit_memory", O_RDONLY | O_CLOEXEC);
+	fd = malloc_open(path, O_RDONLY | O_CLOEXEC);
 #  else
-	fd = malloc_open("/proc/sys/vm/overcommit_memory", O_RDONLY);
+	fd = malloc_open(path, O_RDONLY);
 	if (fd != -1) {
 		fcntl(fd, F_SETFD, fcntl(fd, F_GETFD) | FD_CLOEXEC);
 	}
 #  endif
 
 	if (fd == -1) {
-		return false; /* Error. */
+		/*
+		 * No such file: there is no procfs, as in sandboxes and
+		 * unikernels that implement the Linux ABI without one. Assume
+		 * the kernel default, heuristic overcommit (mode 0). Treating
+		 * this case as "never overcommit" turns every decommit and
+		 * recommit into an mmap(MAP_FIXED) call over the range. Any
+		 * other error keeps the conservative answer.
+		 */
+		return errno == ENOENT;
 	}
 
 	ssize_t nread = malloc_read_fd(fd, &buf, sizeof(buf));
@@ -106,6 +118,11 @@ os_overcommits_proc(void) {
 	 * 2: Never overcommit.
 	 */
 	return (buf[0] == '0' || buf[0] == '1');
+}
+
+JEMALLOC_ALWAYS_INLINE bool
+os_overcommits_proc(void) {
+	return os_overcommits_proc_file("/proc/sys/vm/overcommit_memory");
 }
 
 /*

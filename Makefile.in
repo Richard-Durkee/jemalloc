@@ -291,6 +291,7 @@ TESTS_UNIT := \
 	$(srcroot)test/unit/mtx.c \
 	$(srcroot)test/unit/nstime.c \
 	$(srcroot)test/unit/ncached_max.c \
+	$(srcroot)test/unit/os_overcommit.c \
 	$(srcroot)test/unit/oversize_threshold.c \
 	$(srcroot)test/unit/pa.c \
 	$(srcroot)test/unit/pac.c \
